@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的记账本</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, "微软雅黑", sans-serif;
+            background: #f5f5f7;
+            padding: 20px 16px 40px;
+            max-width: 480px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 24px;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        h2 {
+            font-size: 16px;
+            color: #666;
+            margin: 24px 0 12px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .field { margin-bottom: 12px; }
+
+        label {
+            display: block;
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e5e5e5;
+            border-radius: 10px;
+            font-size: 16px;
+            background: #fafafa;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #ff8fb1;
+            background: #fff;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #ff8fb1;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+
+        button:active { background: #ff6f9c; }
+
+        .stats { display: flex; gap: 10px; }
+
+        .stat {
+            flex: 1;
+            background: #fff;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .stat .label { font-size: 12px; color: #999; }
+        .stat .value { font-size: 18px; font-weight: bold; margin-top: 4px; }
+
+        .income { color: #4caf50; }
+        .expense { color: #f44336; }
+
+        .record {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .record:last-child { border-bottom: none; }
+        .record .info { flex: 1; }
+        .record .category { font-size: 15px; color: #333; }
+        .record .note { font-size: 12px; color: #999; margin-top: 2px; }
+
+        .record .amount {
+            font-size: 16px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .record .delete {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 18px;
+            width: auto;
+            padding: 4px 8px;
+            margin: 0;
+        }
+
+        .empty {
+            text-align: center;
+            color: #bbb;
+            padding: 20px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>我的记账本</h1>
+
+    <h2>记一笔</h2>
+    <div class="card">
+        <div class="field">
+            <label>金额（元）</label>
+            <input type="number" id="amount" placeholder="输入金额" step="0.01">
+        </div>
+        <div class="field">
+            <label>类别</label>
+            <select id="category">
+                <option value="支出">支出</option>
+                <option value="收入">收入</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>备注</label>
+            <input type="text" id="note" placeholder="例如：午饭">
+        </div>
+        <button id="addBtn">添加</button>
+    </div>
+
+    <h2>本月统计</h2>
+    <div class="stats">
+        <div class="stat">
+            <div class="label">收入</div>
+            <div class="value income" id="totalIncome">0</div>
+        </div>
+        <div class="stat">
+            <div class="label">支出</div>
+            <div class="value expense" id="totalExpense">0</div>
+        </div>
+        <div class="stat">
+            <div class="label">结余</div>
+            <div class="value" id="balance">0</div>
+        </div>
+    </div>
+
+    <h2>账目记录</h2>
+    <div class="card" id="recordList">
+        <div class="empty">还没有记录</div>
+    </div>
+
+    <script>
+        let records = JSON.parse(localStorage.getItem('records') || '[]');
+
+        function save() {
+            localStorage.setItem('records', JSON.stringify(records));
+        }
+
+        function render() {
+            const list = document.getElementById('recordList');
+
+            if (records.length === 0) {
+                list.innerHTML = '<div class="empty">还没有记录</div>';
+            } else {
+                list.innerHTML = records.map((r, i) => `
+                    <div class="record">
+                        <div class="info">
+                            <div class="category">${r.category}</div>
+                            <div class="note">${r.note || '无备注'}</div>
+                        </div>
+                        <div class="amount ${r.category === '收入' ? 'income' : 'expense'}">
+                            ${r.category === '收入' ? '+' : '-'}${r.amount}
+                        </div>
+                        <button class="delete" onclick="del(${i})">×</button>
+                    </div>
+                `).join('');
+            }
+
+            let income = 0, expense = 0;
+            records.forEach(r => {
+                if (r.category === '收入') income += Number(r.amount);
+                else expense += Number(r.amount);
+            });
+
+            document.getElementById('totalIncome').textContent = income.toFixed(2);
+            document.getElementById('totalExpense').textContent = expense.toFixed(2);
+            document.getElementById('balance').textContent = (income - expense).toFixed(2);
+        }
+
+        document.getElementById('addBtn').onclick = function() {
+            const amount = document.getElementById('amount').value;
+            const category = document.getElementById('category').value;
+            const note = document.getElementById('note').value.trim();
+
+            if (!amount || Number(amount) <= 0) {
+                alert('请输入正确的金额');
+                return;
+            }
+
+            records.unshift({
+                amount: Number(amount).toFixed(2),
+                category: category,
+                note: note,
+                time: new Date().toLocaleString()
+            });
+
+            save();
+            render();
+            document.getElementById('amount').value = '';
+            document.getElementById('note').value = '';
+        };
+
+        function del(index) {
+            if (confirm('确定删除这条记录吗？')) {
+                records.splice(index, 1);
+                save();
+                render();
+            }
+        }
+
+        render();
+    </script>
+
+</body>
+</html>
